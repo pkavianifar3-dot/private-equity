@@ -17,6 +17,13 @@
     if(header){
         const mobile=window.matchMedia('(max-width:760px)');
         const nav=header.querySelector('nav');
+        if(nav&&!nav.querySelector('[data-site-search]')){
+            const searchLink=document.createElement('a');
+            searchLink.href='/atlas/explore/';
+            searchLink.textContent='جست‌وجو';
+            searchLink.setAttribute('data-site-search','');
+            nav.append(searchLink);
+        }
         const identity=header.querySelector('.svc-identity')||header.querySelector('.logo');
         const heightProperty=document.body.classList.contains('services-page')?'--svc-header-height':'--site-header-height';
         let state={hidden:false,lastY:window.scrollY,direction:0,distance:0};
