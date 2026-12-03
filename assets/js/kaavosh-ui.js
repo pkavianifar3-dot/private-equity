@@ -7,7 +7,7 @@
     const labels = { Concept: "مفهوم", Person: "شخص", Organization: "سازمان", Investment: "سرمایه‌گذاری", Research: "پژوهش" };
     const matches = { exact: "تطبیق نام", prefix: "تطبیق عنوان", tokens: "تطبیق واژه‌ها", partial: "تطبیق جزئی", body: "در متن", browse: "" };
     const client = core.createClient({ fetchDocuments: async () => {
-        const r = await fetch("/search/documents.json"); if (!r.ok) throw Error("دادهٔ کاوش در دسترس نیست."); return r.json();
+        const r = await fetch("/search/documents.json", { signal: AbortSignal.timeout(4500) }); if (!r.ok) throw Error("دادهٔ کاوش در دسترس نیست."); return r.json();
     }, loadPagefind: () => import("/search/pagefind/pagefind.js") });
     function mount(form) {
         if (form.dataset.mounted) return;
@@ -45,7 +45,8 @@
             panel.hidden = false; if (filters) filters.hidden = false;
             panel.setAttribute("aria-busy", "true"); status.textContent = "در حال کاوش…";
             try {
-                const rows = await client.search(requested.query, requested);
+                let partial = false;
+                const rows = await client.search(requested.query, requested, () => { partial = true; });
                 if (request !== sequence) return;
                 const docs = await client.documents();
                 const pages = Math.max(1, Math.ceil(rows.length / 12));
@@ -61,7 +62,7 @@
                 panel.innerHTML = rows.length ? `<div class="kaavosh-result-grid">${visible.map((r, i) => `<a class="discovery-card search-result" href="${esc(r.url)}" data-result-id="${esc(r.id)}"><span class="discovery-card-meta">${esc(labels[r.type])}<span>${esc(matches[r.matchType])}</span></span><h2>${esc(r.title)}</h2><p>${esc(snippets[i])}</p><span class="discovery-card-link">${r.scope === "research" ? "مطالعه پژوهش" : "شناخت این مدخل"} <span aria-hidden="true">←</span></span></a>`).join("")}</div>` :
                     '<div class="kaavosh-empty"><h2>نتیجه‌ای پیدا نشد</h2><p>عبارت کوتاه‌تر یا دامنهٔ دیگری را امتحان کنید.</p><a href="/atlas/">مرور اطلس</a> · <a href="/articles.html">مرور پژوهش‌ها</a></div>';
                 if (pages > 1) panel.innerHTML += `<nav class="kaavosh-pagination" aria-label="صفحه‌های نتایج">${core.pageWindow(state.page, pages).map(p => p === null ? '<span aria-hidden="true">…</span>' : `<button type="button" data-page="${p}" ${state.page === p ? 'aria-current="page"' : ""}>${number(p)}</button>`).join("")}</nav>`;
-                status.textContent = `${number(rows.length)} نتیجه${core.normalize(state.query) ? " برای «" + state.query + "»" : ""}`;
+                status.textContent = `${number(rows.length)} نتیجه${core.normalize(state.query) ? " برای «" + state.query + "»" : ""}${partial ? " از عنوان‌ها؛ جست‌وجوی متن کامل در دسترس نیست." : ""}`;
                 if (focusPage) panel.querySelector(`[data-page="${state.page}"]`)?.focus();
                 if (focusType !== null) filters?.querySelector(`[data-type="${focusType}"]`)?.focus();
             } catch (error) {

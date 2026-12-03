@@ -70,23 +70,35 @@
             ((a.kind === "research" ? 1 : 0) - (b.kind === "research" ? 1 : 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         return rows;
     }
-    function createClient({ fetchDocuments, loadPagefind }) {
+    function within(promise, milliseconds) {
+        let timer;
+        const deadline = new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(Error("Kaavosh request timed out")), milliseconds);
+        });
+        return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+    }
+    function createClient({ fetchDocuments, loadPagefind, timeout = 5000 }) {
         let documents, engine;
         async function getDocuments() {
-            if (!documents) documents = Promise.resolve().then(fetchDocuments).then(validate).catch(e => { documents = null; throw e; });
+            if (!documents) documents = within(Promise.resolve().then(fetchDocuments), timeout).then(validate).catch(e => { documents = null; throw e; });
             return documents;
         }
-        return { documents: getDocuments, async search(query, state) {
+        return { documents: getDocuments, async search(query, state, onPartial) {
             const docs = await getDocuments();
             if (!normalize(query)) return merge(docs, "", state);
-            if (!engine) engine = Promise.resolve().then(loadPagefind).catch(e => { engine = null; throw e; });
-            const pf = await engine;
             // Literal normalized phrases in body search avoid unrelated fuzzy/prefix hits.
             // Prefix discovery remains available through the shared name matcher.
             const terms = tokens(query);
             if (!terms.length) return merge(docs, query, state);
-            const response = await pf.search('"' + normalize(query).replace(/"/g, " ").trim() + '"');
-            return merge(docs, query, state, response.results);
+            if (!engine) engine = within(Promise.resolve().then(loadPagefind), timeout).catch(error => { engine = null; throw error; });
+            try {
+                const fulltext = engine.then(pf => pf.search('"' + normalize(query).replace(/"/g, " ").trim() + '"'));
+                const response = await within(fulltext, timeout);
+                return merge(docs, query, state, response.results);
+            } catch (error) {
+                onPartial?.(error);
+                return merge(docs, query, state);
+            }
         } };
     }
     function pageWindow(current, total) {

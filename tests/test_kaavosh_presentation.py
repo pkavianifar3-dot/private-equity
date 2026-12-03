@@ -12,7 +12,7 @@ import exploration
 
 class SearchPresentationTests(unittest.TestCase):
     def test_native_search_signature_and_scope_across_surfaces(self):
-        for path,scope,action in [('index.html','all','/articles.html'),('atlas/index.html','all','/atlas/'),('articles.html','research','/articles.html'),('atlas/explore/index.html','all','/atlas/explore/')]:
+        for path,scope,action in [('index.html','all','/atlas/explore/'),('atlas/index.html','all','/atlas/'),('articles.html','research','/articles.html'),('atlas/explore/index.html','all','/atlas/explore/')]:
             with self.subTest(path=path):
                 tree=search.Tree((ROOT/path).read_text(encoding='utf-8')).root
                 forms=tree.find(lambda e:e.tag=='form' and e.attrs.get('role')=='search')
